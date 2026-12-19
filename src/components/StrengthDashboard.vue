@@ -1,35 +1,41 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, reactive, watch} from 'vue';
 import {useUsersStore} from '../stores/users.store.ts';
-import {SECONDARY_COLOR} from '../colors.ts';
 import {WorkoutApi, type ExerciseProgression} from '../supabase/workout.api.ts';
 import ExerciseCardStats from './ExerciseCardStats.vue';
 import Popover from 'primevue/popover';
 import dayjs from 'dayjs';
 import {ChevronDown, ChevronUp, ChevronRight, Info} from 'lucide-vue-next';
-import LoadingSpinner from './LoadingSpinner.vue';
+import StateMessage from './StateMessage.vue';
+import SummaryCard, {type SummaryStat} from './dashboard/SummaryCard.vue';
+import PanelCard from './dashboard/PanelCard.vue';
+import ChartFrame from './dashboard/ChartFrame.vue';
+import {palette, sportColors} from '../theme/tokens.ts';
+import {CATEGORY_COLOR, CATEGORY_LABEL} from '../theme/exercise-categories.ts';
+import type {ExerciseCategory} from '../model/exercise.contract.ts';
+import {formatShortDate} from '../utils/date.ts';
 
 const usersStore = useUsersStore();
 
 const progressions = ref<ExerciseProgression[]>([]);
 const loading = ref(true);
 const expandedHistory = reactive<Record<string, boolean>>({});
-const collapsedCards = reactive<Record<string, boolean>>({});
+const expandedCards = reactive<Record<string, boolean>>({});
 
 function toggleHistory(id: string) {
     expandedHistory[id] = !expandedHistory[id];
 }
 
 function toggleCard(id: string) {
-    collapsedCards[id] = !collapsedCards[id];
+    expandedCards[id] = !expandedCards[id];
 }
 
 function expandAll() {
-    for (const p of progressions.value) collapsedCards[p.exerciseId] = false;
+    for (const p of progressions.value) expandedCards[p.exerciseId] = true;
 }
 
 function collapseAll() {
-    for (const p of progressions.value) collapsedCards[p.exerciseId] = true;
+    for (const p of progressions.value) expandedCards[p.exerciseId] = false;
 }
 
 function daysAgoLabel(date: string): string {
@@ -37,10 +43,6 @@ function daysAgoLabel(date: string): string {
     if (d === 0) return 'today';
     if (d === 1) return '1 day ago';
     return `${d} days ago`;
-}
-
-function formatDate(date: string): string {
-    return dayjs(date).format('MMM D, YYYY');
 }
 
 function formatSets(sets: {load: number; reps: number}[], isBodyweight: boolean): {text: string; badge: number | null}[] {
@@ -56,18 +58,6 @@ function formatSets(sets: {load: number; reps: number}[], isBodyweight: boolean)
         }
     }
     return groups.map(g => ({text: g.text, badge: g.count > 1 ? g.count : null}));
-}
-
-const CATEGORY_COLORS: Record<string, string> = {
-    push: '#4A7FC1',
-    pull: '#5A9E5A',
-    legs: SECONDARY_COLOR,
-    core: '#ddb160'
-};
-
-function categoryLabel(cat: string): string {
-    const prefix = cat === 'push' || cat === 'pull' ? 'Arms: ' : '';
-    return prefix + cat.charAt(0).toUpperCase() + cat.slice(1);
 }
 
 const trainingStats = computed(() => {
@@ -89,10 +79,12 @@ const varietyChartData = computed(() => {
     }
     const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
     return {
-        labels: sorted.map(([cat]) => categoryLabel(cat)),
+        labels: sorted.map(([cat]) => CATEGORY_LABEL[cat as ExerciseCategory] ?? cat),
         datasets: [{
             data: sorted.map(([, count]) => count),
-            backgroundColor: sorted.map(([cat]) => CATEGORY_COLORS[cat] ?? '#999'),
+            backgroundColor: sorted.map(
+                ([cat]) => CATEGORY_COLOR[cat as ExerciseCategory] ?? palette.textFaint
+            ),
             borderWidth: 0
         }]
     };
@@ -105,7 +97,7 @@ const varietyChartOptions = {
     plugins: {
         legend: {
             position: 'left' as const,
-            labels: {color: '#ffffff', font: {size: 12}, padding: 12, boxWidth: 12}
+            labels: {color: palette.text, font: {size: 12}, padding: 12, boxWidth: 12}
         },
         tooltip: {
             callbacks: {
@@ -221,8 +213,8 @@ function chartData(progression: ExerciseProgression) {
         datasets: [{
             label: 'e1RM (kg)',
             data: progression.dataPoints.map(p => p.e1rm),
-            borderColor: SECONDARY_COLOR,
-            pointBackgroundColor: SECONDARY_COLOR,
+            borderColor: sportColors.strength,
+            pointBackgroundColor: sportColors.strength,
             fill: false,
             tension: 0.3,
             pointRadius: 4,
@@ -246,7 +238,7 @@ function chartOptions(isBodyweight: boolean) {
             },
         },
         scales: {
-            x: {grid: {display: false}},
+            x: {grid: {display: false}, ticks: {display: false}},
             y: {
                 title: {display: true, text: isBodyweight ? 'Max Reps' : 'e1RM (kg)'},
                 ticks: {
@@ -257,45 +249,33 @@ function chartOptions(isBodyweight: boolean) {
         },
     };
 }
+const trainingSummary = computed<SummaryStat[]>(() => [
+    {label: 'Weeks trained', value: trainingStats.value.weeksTrained},
+    {label: 'Days trained', value: trainingStats.value.daysTrained},
+    {label: 'Avg / week', value: trainingStats.value.avgPerWeek}
+]);
 </script>
 
 <template>
-    <div v-if="loading" class="state-center">
-        <LoadingSpinner />
-    </div>
+    <StateMessage
+        v-if="loading || progressions.length === 0"
+        :loading="loading"
+        message="No strength workouts logged yet. Start tracking to see your progression."
+    />
 
-    <div v-else-if="progressions.length === 0" class="state-msg">
-        No strength workouts logged yet. Start tracking to see your progression.
-    </div>
-
-    <template v-else>
-        <div class="variety-card">
-
-            <div class="variety-card__stats">
-                <div class="variety-stat">
-                    <span class="variety-stat__label">Weeks trained</span>
-                    <span class="variety-stat__value">{{ trainingStats.weeksTrained }}</span>
-                </div>
-                <div class="variety-stat">
-                    <span class="variety-stat__label">Days trained</span>
-                    <span class="variety-stat__value">{{ trainingStats.daysTrained }}</span>
-                </div>
-                <div class="variety-stat">
-                    <span class="variety-stat__label">Avg / week</span>
-                    <span class="variety-stat__value">{{ trainingStats.avgPerWeek }}</span>
-                </div>
-            </div>
-          <div class="variety-card__label">Exercise Variety</div>
-            <div class="variety-card__chart">
-                <Chart type="doughnut" :data="varietyChartData" :options="varietyChartOptions" :height="120"/>
-            </div>
-        </div>
+    <div v-else class="strength-dashboard">
+        <SummaryCard :stats="trainingSummary">
+            <div class="variety-label eyebrow">Exercise Variety</div>
+            <ChartFrame :height="120">
+                <Chart type="doughnut" :data="varietyChartData" :options="varietyChartOptions" />
+            </ChartFrame>
+        </SummaryCard>
 
         <Popover ref="infoPopover">
             <p class="info-popover-text">{{ infoText }}</p>
         </Popover>
 
-        <div class="progress-card">
+        <PanelCard>
             <div class="trend-group">
                 <div class="trend-item">
                     <span class="trend-item__label">
@@ -342,7 +322,7 @@ function chartOptions(isBodyweight: boolean) {
                     <span class="score-row__fraction">{{ trendingUp }}/{{ progressions.length }}</span>
                 </div>
             </div>
-        </div>
+        </PanelCard>
 
         <div class="exercises-header">
             <span class="exercises-title">Exercises</span>
@@ -354,11 +334,11 @@ function chartOptions(isBodyweight: boolean) {
         </div>
 
         <div class="grid">
-            <Card v-for="progression in progressions" :key="progression.exerciseId" :class="{'card-collapsed': collapsedCards[progression.exerciseId]}">
+            <Card v-for="progression in progressions" :key="progression.exerciseId" :class="{'card-collapsed': !expandedCards[progression.exerciseId]}">
                 <template #title>
                     <div class="card-title" @click="toggleCard(progression.exerciseId)">
                         <div class="card-title-left">
-                            <ChevronRight v-if="collapsedCards[progression.exerciseId]" :size="16" class="card-chevron" />
+                            <ChevronRight v-if="!expandedCards[progression.exerciseId]" :size="16" class="card-chevron" />
                             <ChevronDown v-else :size="16" class="card-chevron" />
                             <span>{{ progression.exerciseName }}</span>
                         </div>
@@ -366,11 +346,15 @@ function chartOptions(isBodyweight: boolean) {
                     </div>
                 </template>
                 <template #content>
-                    <div v-if="!collapsedCards[progression.exerciseId]">
+                    <div v-if="expandedCards[progression.exerciseId]">
                         <ExerciseCardStats :progression="progression" />
-                        <div class="chart-heading">Estimated 1RM Evolution</div>
+                        <div class="chart-heading eyebrow">Estimated 1RM Evolution</div>
                         <div class="chart-wrapper">
-                            <Chart type="line" :data="chartData(progression)" :options="chartOptions(progression.isBodyweight)" />
+                            <Chart
+                                type="line"
+                                :data="chartData(progression)"
+                                :options="chartOptions(progression.isBodyweight)"
+                            />
                         </div>
 
                         <div class="footer">
@@ -390,7 +374,7 @@ function chartOptions(isBodyweight: boolean) {
                                     :key="dp.date"
                                     class="history-row"
                                 >
-                                    <span>{{ formatDate(dp.date) }}</span>
+                                    <span>{{ formatShortDate(dp.date) }}</span>
                                     <div class="history-sets">
                                         <div v-for="(set, i) in formatSets(dp.sets, progression.isBodyweight)" :key="i" class="history-set">
                                             <span>{{ set.text }}</span>
@@ -404,66 +388,20 @@ function chartOptions(isBodyweight: boolean) {
                 </template>
             </Card>
         </div>
-    </template>
+    </div>
 </template>
 
-<style scoped>
-.state-center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3rem 0;
-}
-
-.variety-card {
-    background: var(--primary-color);
-    border-radius: 12px;
-    padding: 16px;
-    color: #ffffff;
-    margin-bottom: 12px;
-}
-
-.variety-card__label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
-    margin-bottom: 8px;
-    border-top: 1px solid #343434;
-    padding-top: 14px;
-}
-
-.variety-card__stats {
-    display: flex;
-    gap: 24px;
-    justify-content: space-between;
-    margin-bottom: 12px;
-}
-
-.variety-stat {
+<style scoped lang="scss">
+.strength-dashboard {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 12px;
 }
 
-.variety-stat__label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
-}
-
-.variety-stat__value {
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: #ffffff;
-}
-
-.variety-card__chart {
-    position: relative;
-    height: 120px;
+.variety-label {
+    margin-bottom: 8px;
+    border-top: 1px solid var(--glass-border-subtle);
+    padding-top: 14px;
 }
 
 .grid {
@@ -473,11 +411,6 @@ function chartOptions(isBodyweight: boolean) {
 }
 
 .chart-heading {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
     margin-bottom: 0.5rem;
 }
 
@@ -490,31 +423,20 @@ function chartOptions(isBodyweight: boolean) {
     max-width: 100% !important;
 }
 
-.footer {
-    border: none;
-}
-
 .last-trained {
     font-size: 0.75rem;
-    color: var(--p-text-muted-color);
-    margin-bottom: 0.5rem;
-  margin-top: 10px;
+    color: var(--text-muted);
+    margin: 10px 0 0.5rem;
 }
 
 .history-toggle {
+    @include reset-button;
+    @include eyebrow;
     display: flex;
     align-items: center;
     gap: 4px;
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
     width: 100%;
+    color: var(--text-muted);
 }
 
 .history {
@@ -528,6 +450,17 @@ function chartOptions(isBodyweight: boolean) {
     gap: 0.25rem;
     padding: 4px 0;
     font-size: 0.75rem;
+}
+
+.history-header {
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--glass-border-subtle);
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+}
+
+.history-row + .history-row {
+    border-top: 1px solid var(--glass-border-subtle);
 }
 
 .history-sets {
@@ -545,42 +478,14 @@ function chartOptions(isBodyweight: boolean) {
 .set-badge {
     font-size: 0.65rem;
     font-weight: 600;
-    color: var(--p-text-muted-color);
-    background: var(--p-content-border-color);
+    color: var(--text-muted);
+    background: var(--glass-bg);
     border-radius: 4px;
     padding: 1px 4px;
 }
 
-.history-header {
-    color: var(--p-text-muted-color);
-    border-bottom: 1px solid var(--p-content-border-color);
-    padding-bottom: 4px;
-    margin-bottom: 2px;
-}
-
-.history-row + .history-row {
-    border-top: 1px solid var(--p-content-border-color);
-}
-
-.progress-card {
-    background: var(--p-card-background);
-    border: 1px solid var(--p-content-border-color);
-    border-radius: 12px;
-    padding: 16px;
-    margin-bottom: 18px;
-}
-
-.progress-card__label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
-    margin-bottom: 14px;
-}
-
 .progress-card__divider {
-    border-top: 1px solid var(--p-content-border-color);
+    border-top: 1px solid var(--glass-border-subtle);
     margin: 16px 0;
 }
 
@@ -594,7 +499,7 @@ function chartOptions(isBodyweight: boolean) {
 .trend-group__divider {
     width: 1px;
     height: 36px;
-    background: var(--p-content-border-color);
+    background: var(--glass-border);
 }
 
 .trend-item {
@@ -605,29 +510,26 @@ function chartOptions(isBodyweight: boolean) {
 }
 
 .trend-item__label {
+    @include eyebrow;
+    letter-spacing: 0.06em;
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
 }
 
 .trend-item__value {
     font-size: 1.4rem;
     font-weight: 700;
-    color: var(--p-text-color);
+    color: var(--text);
     line-height: 1;
 }
 
 .trend-up {
-    color: #6fcf97;
+    color: var(--success);
 }
 
 .trend-down {
-    color: #eb5757;
+    color: var(--danger);
 }
 
 .score-group {
@@ -647,42 +549,39 @@ function chartOptions(isBodyweight: boolean) {
     align-items: center;
     gap: 6px;
     font-size: 0.82rem;
-    color: var(--p-text-color);
+    color: var(--text);
     min-width: 140px;
 }
 
 .score-row__bar {
     flex: 1;
     height: 5px;
-    background: var(--p-content-border-color);
-    border-radius: 999px;
+    background: var(--glass-bg);
+    border-radius: var(--radius-pill);
     overflow: hidden;
 }
 
 .score-row__fill {
     height: 100%;
-    background: var(--primary-color);
-    border-radius: 999px;
+    background: var(--accent);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--accent-glow);
     transition: width 0.4s ease;
 }
 
 .score-row__fraction {
     font-size: 0.78rem;
     font-weight: 600;
-    color: var(--p-text-muted-color);
+    color: var(--text-muted);
     min-width: 32px;
     text-align: right;
 }
 
 .metric-info {
+    @include reset-button;
     display: inline-flex;
     align-items: center;
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    color: var(--p-text-muted-color);
-    opacity: 0.6;
+    color: var(--text-faint);
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -697,15 +596,10 @@ function chartOptions(isBodyweight: boolean) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
 }
 
 .exercises-title {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
+    @include eyebrow;
 }
 
 .exercises-actions {
@@ -715,21 +609,17 @@ function chartOptions(isBodyweight: boolean) {
 }
 
 .actions-divider {
-    color: var(--p-text-muted-color);
+    color: var(--text-faint);
     font-size: 0.7rem;
-    opacity: 0.4;
 }
 
 .action-btn {
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
+    @include reset-button;
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: lowercase;
-    color: #afafaf;
+    color: var(--accent);
 }
 
 .card-title {
@@ -749,7 +639,7 @@ function chartOptions(isBodyweight: boolean) {
 
 .card-chevron {
     flex-shrink: 0;
-    color: var(--p-text-muted-color);
+    color: var(--text-muted);
 }
 
 :deep(.card-collapsed .p-card-body) {
@@ -761,10 +651,10 @@ function chartOptions(isBodyweight: boolean) {
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--secondary-color);
-    background: rgba(201, 168, 76, 0.12);
-    border: 1px solid rgba(201, 168, 76, 0.35);
-    border-radius: 999px;
+    color: var(--accent);
+    background: var(--accent-tint);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-pill);
     padding: 2px 8px;
     white-space: nowrap;
 }

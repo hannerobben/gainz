@@ -27,38 +27,63 @@ async function signInHandler() {
 
 <template>
     <div class="wrapper">
-        <img :src="`${baseUrl}pwa-192x192.png`" alt="Gainz" style="width: 80px; height: 80px; border-radius: 20px" />
-        <h1 style="margin: 0">Gainz</h1>
-        <div class="login-form">
-            <InputText v-model="email" placeholder="Email" type="email" />
-            <InputText type="password" v-model="password" placeholder="Password" />
-            <Button @click="signInHandler" :loading="loading" label="Sign In" />
-            <p v-if="authError" class="error">{{ authError.message }}</p>
+        <div class="login-card">
+            <img :src="`${baseUrl}pwa-192x192.png`" alt="Gainz" class="logo" />
+            <h1 class="brand">Gainz</h1>
+            <div class="login-form">
+                <InputText v-model="email" placeholder="Email" type="email" />
+                <InputText type="password" v-model="password" placeholder="Password" />
+                <Button @click="signInHandler" :loading="loading" label="Sign In" />
+                <p v-if="authError" class="error">{{ authError.message }}</p>
+            </div>
         </div>
     </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .wrapper {
     display: flex;
-    flex-direction: column;
     justify-content: center;
     align-items: center;
     height: 100%;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+.login-card {
+    @include glass(strong);
+    border-radius: var(--radius-lg);
+    padding: 32px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     gap: 20px;
-  background-color: #ededed;
+}
 
-    .login-form {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        width: 300px;
-    }
+.logo {
+    width: 80px;
+    height: 80px;
+    border-radius: var(--radius-lg);
+}
 
-    .error {
-        text-align: center;
-        color: red;
-        margin: 0;
-    }
+.brand {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+}
+
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 300px;
+    max-width: 100%;
+}
+
+.error {
+    text-align: center;
+    color: var(--danger);
+    margin: 0;
 }
 </style>

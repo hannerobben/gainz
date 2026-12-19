@@ -3,6 +3,8 @@ import {computed, nextTick, ref, watch} from 'vue';
 import {storeToRefs} from 'pinia';
 import {X, Plus, ChevronUp, ChevronDown} from 'lucide-vue-next';
 import {useToast} from 'primevue/usetoast';
+import DialogFooter from './dialog/DialogFooter.vue';
+import ConfirmDeleteDialog from './dialog/ConfirmDeleteDialog.vue';
 import {useExercisesStore} from '../stores/exercises.store.ts';
 import {useUsersStore} from '../stores/users.store.ts';
 import {useWorkoutTemplatesStore} from '../stores/workout-templates.store.ts';
@@ -10,16 +12,14 @@ import {WorkoutsApi} from '../supabase/workouts.api.ts';
 import type {Exercise} from '../model/exercise.contract.ts';
 import type {Workout, WorkoutExerciseEntry, WorkoutSet} from '../model/workout.contract.ts';
 import type {WorkoutTemplate} from '../model/workout-template.contract.ts';
+import {formatLongDate} from '../utils/date.ts';
 
 const props = defineProps<{date: Date | null; existingWorkout: Workout | null}>();
 const emit = defineEmits<{close: []; saved: []}>();
 
 const visible = computed(() => props.date !== null);
 
-const title = computed(() => {
-    if (!props.date) return '';
-    return new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}).format(props.date);
-});
+const title = computed(() => formatLongDate(props.date));
 
 const exercisesStore = useExercisesStore();
 const {exercises} = storeToRefs(exercisesStore);
@@ -223,13 +223,11 @@ function cancel() {
 </script>
 
 <template>
-    <Toast />
     <Dialog
         :visible="visible"
         :header="title"
         :modal="true"
         :closable="true"
-        :style="{width: '480px', maxWidth: '95vw'}"
         @update:visible="cancel"
     >
         <div class="workout-form">
@@ -335,46 +333,37 @@ function cancel() {
         </div>
 
         <template #footer>
-            <div class="footer-row">
-                <Button
-                    v-if="existingWorkout"
-                    label="Delete"
-                    severity="danger"
-                    text
-                    @click="showDeleteConfirm = true"
-                />
-                <div class="footer-actions">
-                    <Button label="Cancel" severity="secondary" text @click="cancel" />
+            <DialogFooter>
+                <template #start>
                     <Button
-                        label="Save"
-                        :loading="saving"
-                        :disabled="entries.length === 0"
-                        @click="save"
+                        v-if="existingWorkout"
+                        label="Delete"
+                        severity="danger"
+                        text
+                        @click="showDeleteConfirm = true"
                     />
-                </div>
-            </div>
+                </template>
+                <Button label="Cancel" severity="secondary" text @click="cancel" />
+                <Button
+                    label="Save"
+                    :loading="saving"
+                    :disabled="entries.length === 0"
+                    @click="save"
+                />
+            </DialogFooter>
         </template>
     </Dialog>
 
-    <Dialog
+    <ConfirmDeleteDialog
         :visible="showDeleteConfirm"
         header="Delete workout?"
-        :modal="true"
-        :closable="true"
-        @update:visible="() => showDeleteConfirm = false"
-        :style="{width: '320px', maxWidth: '95vw'}"
-    >
-        <p class="confirm-text">This cannot be undone.</p>
-        <template #footer>
-            <Button label="Cancel" severity="secondary" text @click="showDeleteConfirm = false" />
-            <Button label="Delete" severity="danger" :loading="deleting" @click="deleteWorkout" />
-        </template>
-    </Dialog>
+        :loading="deleting"
+        @cancel="showDeleteConfirm = false"
+        @confirm="deleteWorkout"
+    />
 </template>
 
-<style scoped>
-
-
+<style scoped lang="scss">
 .workout-form {
     display: flex;
     flex-direction: column;
@@ -388,7 +377,7 @@ function cancel() {
 
 .empty-state {
     text-align: center;
-    color: #9E9E9E;
+    color: var(--text-muted);
     font-size: 0.85rem;
     padding: 16px 0;
 }
@@ -400,8 +389,8 @@ function cancel() {
 }
 
 .exercise-card {
-    border: 1px solid #EEEEEE;
-    border-radius: 10px;
+    @include glass(subtle);
+    border-radius: var(--radius-md);
     overflow: hidden;
 }
 
@@ -409,7 +398,8 @@ function cancel() {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: var(--primary-color);
+    background: var(--glass-bg);
+    border-bottom: 1px solid var(--glass-border-subtle);
     padding: 10px 12px;
     cursor: pointer;
 }
@@ -417,7 +407,7 @@ function cancel() {
 .exercise-card-name {
     font-weight: 600;
     font-size: 0.9rem;
-    color: #ffffff;
+    color: var(--text);
 }
 
 .exercise-card-title {
@@ -431,7 +421,7 @@ function cancel() {
 
 .collapse-icon {
     flex-shrink: 0;
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--text-muted);
     transition: transform 0.2s ease;
 
     &.collapsed {
@@ -441,7 +431,7 @@ function cancel() {
 
 .sets-summary {
     font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--text-faint);
     font-weight: 400;
     white-space: nowrap;
 }
@@ -456,7 +446,7 @@ function cancel() {
     background: none;
     border: none;
     cursor: pointer;
-    color: rgba(255, 255, 255, 0.6);
+    color: var(--text-muted);
     display: flex;
     align-items: center;
     padding: 2px;
@@ -464,7 +454,7 @@ function cancel() {
     transition: color 0.15s;
 
     &:hover:not(:disabled) {
-        color: #ffffff;
+        color: var(--text);
     }
 
     &:disabled {
@@ -489,10 +479,7 @@ function cancel() {
 }
 
 .sets-header {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #9E9E9E;
-    text-transform: uppercase;
+    @include eyebrow;
     letter-spacing: 0.04em;
     padding-bottom: 2px;
 }
@@ -503,7 +490,7 @@ function cancel() {
 
 .set-number {
     font-size: 0.75rem;
-    color: #BEBEBE;
+    color: var(--text-faint);
     font-weight: 600;
 }
 
@@ -511,7 +498,7 @@ function cancel() {
     background: none;
     border: none;
     cursor: pointer;
-    color: #BEBEBE;
+    color: var(--text-faint);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -520,7 +507,7 @@ function cancel() {
     transition: color 0.15s;
 
     &:hover:not(:disabled) {
-        color: #5F5F5F;
+        color: var(--text);
     }
 
     &:disabled {
@@ -536,34 +523,15 @@ function cancel() {
     background: none;
     border: none;
     cursor: pointer;
-    color: var(--secondary-color);
+    color: var(--accent);
     font-size: 0.8rem;
     font-weight: 600;
     padding: 8px 12px;
     transition: color 0.15s;
 
     &:hover {
-        color: #A07828;
+        color: var(--accent-deep);
     }
-}
-
-.footer-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-}
-
-.footer-actions {
-    display: flex;
-    gap: 8px;
-    margin-left: auto;
-}
-
-.confirm-text {
-    margin: 0;
-    color: #5F5F5F;
-    font-size: 0.9rem;
 }
 
 .template-row {
@@ -577,10 +545,10 @@ function cancel() {
 }
 
 .or {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  color: #9E9E9E;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--text-faint);
 }
 </style>

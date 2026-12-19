@@ -16,8 +16,8 @@ export default defineConfig({
         name: 'Gainz',
         short_name: 'Gainz',
         description: 'Fitness Tracker',
-        theme_color: '#0a0d2e',
-        background_color: '#fffdf3',
+        theme_color: '#0A0C22',
+        background_color: '#0A0C22',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -31,6 +31,14 @@ export default defineConfig({
       }
     })
   ],
+  css: {
+    preprocessorOptions: {
+      scss: {
+        // Makes the glass/gloss/eyebrow mixins available in every <style lang="scss"> block.
+        additionalData: `@use "@/styles/mixins" as *;\n`
+      }
+    }
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

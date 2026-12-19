@@ -5,6 +5,8 @@ import DOMPurify from 'dompurify';
 import {CircleHelp} from 'lucide-vue-next';
 import {useExercisesStore} from '../stores/exercises.store.ts';
 import type {Equipment, Exercise, ExerciseCategory, MovementPattern} from '../model/exercise.contract.ts';
+import {categoryColors, palette, sportColors} from '../theme/tokens.ts';
+import {CATEGORY_LABEL} from '../theme/exercise-categories.ts';
 
 const exercisesStore = useExercisesStore();
 const {exercises} = storeToRefs(exercisesStore);
@@ -16,22 +18,24 @@ const searchQuery = ref('');
 const CATEGORY_ORDER: ExerciseCategory[] = ['push', 'pull', 'legs', 'core'];
 
 const EQUIPMENT_COLORS: Record<Equipment, string> = {
-    barbell: '#C17A30',
-    dumbbell: 'rgb(74, 127, 193)',
-    machine: 'rgb(90, 158, 90)',
-    cable: '#176a5a',
-    bodyweight: '#a65d9b',
-    kettlebell: '#5aacb5',
+    barbell: palette.goldDeep,
+    dumbbell: sportColors.strength,
+    machine: sportColors.running,
+    cable: categoryColors.teal,
+    bodyweight: categoryColors.violet,
+    kettlebell: sportColors.football
 };
+
+const equipmentTagStyle = (equipment: Equipment) => ({
+    backgroundColor: EQUIPMENT_COLORS[equipment],
+    color: palette.text,
+    border: 'none'
+});
 
 function toTitleCase(value: string): string {
     return value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-function categoryLabel(category: ExerciseCategory): string {
-    const prefix = category === 'push' || category === 'pull' ? 'Arms: ' : '';
-    return prefix + toTitleCase(category);
-}
 
 const selectedExercise = ref<Exercise | null>(null);
 
@@ -73,7 +77,7 @@ const grouped = computed(() => {
         </IconField>
 
         <div v-for="group in grouped" :key="group.category" class="category-section">
-            <h2 class="category-heading">{{ categoryLabel(group.category) }}</h2>
+            <h2 class="category-heading">{{ CATEGORY_LABEL[group.category] }}</h2>
 
             <div v-for="patternGroup in group.patterns" :key="patternGroup.pattern" class="pattern-section">
                 <h3 class="pattern-heading">{{ toTitleCase(patternGroup.pattern) }}</h3>
@@ -94,7 +98,7 @@ const grouped = computed(() => {
                                 <div class="card-tags">
                                     <Tag
                                         :value="toTitleCase(exercise.equipment)"
-                                        :style="{ backgroundColor: EQUIPMENT_COLORS[exercise.equipment], color: '#ffffff', border: 'none' }"
+                                        :style="equipmentTagStyle(exercise.equipment)"
                                     />
                                     <Tag
                                         v-for="muscle in exercise.muscle_groups"
@@ -116,7 +120,6 @@ const grouped = computed(() => {
         :header="selectedExercise?.name"
         :modal="true"
         :closable="true"
-        :style="{width: '540px', maxWidth: '95vw'}"
         @update:visible="selectedExercise = null"
     >
         <div v-if="selectedExercise" class="dialog-exercise-body">
@@ -127,7 +130,7 @@ const grouped = computed(() => {
                 <div class="card-tags">
                     <Tag
                         :value="toTitleCase(selectedExercise.equipment)"
-                        :style="{ backgroundColor: EQUIPMENT_COLORS[selectedExercise.equipment], color: '#ffffff', border: 'none' }"
+                        :style="equipmentTagStyle(selectedExercise.equipment)"
                     />
                     <Tag
                         v-for="muscle in selectedExercise.muscle_groups"
@@ -146,7 +149,7 @@ const grouped = computed(() => {
     </Dialog>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .exercises-list {
     display: flex;
     flex-direction: column;
@@ -159,11 +162,11 @@ const grouped = computed(() => {
 
 .category-heading {
     margin: 0 0 4px;
-    font-size: 1.25rem;
+    font-size: 1.1rem;
     font-weight: 700;
-    color: var(--primary-color);
+    color: var(--text);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
 }
 
 .pattern-section {
@@ -171,12 +174,8 @@ const grouped = computed(() => {
 }
 
 .pattern-heading {
+    @include eyebrow;
     margin: 0 0 8px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #7E7E7E;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .cards-list {
@@ -216,17 +215,17 @@ const grouped = computed(() => {
 .exercise-name {
     font-weight: 600;
     font-size: 0.95rem;
-    color: #2E2E2E;
+    color: var(--text);
 }
 
 .how-to-icon {
     flex-shrink: 0;
-    color: #BEBEBE;
+    color: var(--text-faint);
 }
 
 .exercise-description {
     font-size: 0.82rem;
-    color: #7E7E7E;
+    color: var(--text-muted);
     line-height: 1.4;
 }
 
@@ -242,10 +241,10 @@ const grouped = computed(() => {
 
 .exercise-card.has-how-to {
     cursor: pointer;
-    transition: box-shadow 0.15s;
+    transition: background 0.15s;
 
     &:hover {
-        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+        background: var(--glass-bg-hover);
     }
 }
 
@@ -257,15 +256,15 @@ const grouped = computed(() => {
 .how-to-content {
     font-size: 0.9rem;
     line-height: 1.6;
-    color: #2E2E2E;
-  border-top: 1px solid #E0E0E0;
-  margin-top: 16px;
+    color: var(--text-muted);
+    border-top: 1px solid var(--glass-border);
+    margin-top: 16px;
 
     :deep(h2) {
         font-size: 1rem;
         font-weight: 700;
         margin: 0 0 8px;
-        color: var(--primary-color);
+        color: var(--accent);
 
         &:not(:first-child) {
             margin-top: 20px;
@@ -282,11 +281,11 @@ const grouped = computed(() => {
     }
 
     :deep(li) {
-        color: #3E3E3E;
+        color: var(--text-muted);
     }
 
     :deep(strong) {
-        color: #1E1E1E;
+        color: var(--text);
     }
 }
 </style>

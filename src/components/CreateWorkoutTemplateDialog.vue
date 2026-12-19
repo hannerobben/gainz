@@ -4,6 +4,7 @@ import {storeToRefs} from 'pinia';
 import {X, GripVertical} from 'lucide-vue-next';
 import {VueDraggable} from 'vue-draggable-plus';
 import {useToast} from 'primevue/usetoast';
+import DialogField from './dialog/DialogField.vue';
 import {useExercisesStore} from '../stores/exercises.store.ts';
 import {useUsersStore} from '../stores/users.store.ts';
 import {WorkoutTemplatesApi} from '../supabase/workout-templates.api.ts';
@@ -87,17 +88,14 @@ function onHide() {
         :visible="visible"
         modal
         :header="existingTemplate ? 'Edit Template' : 'New Template'"
-        :style="{width: '90vw', maxWidth: '480px'}"
         @update:visible="onHide"
     >
         <div class="dialog-body">
-            <div class="field">
-                <label class="field-label">Name</label>
+            <DialogField label="Name">
                 <InputText v-model="name" placeholder="e.g. Push Day A" fluid />
-            </div>
+            </DialogField>
 
-            <div class="field">
-                <label class="field-label">Add Exercises</label>
+            <DialogField label="Add Exercises">
                 <AutoComplete
                     v-model="searchQuery"
                     :suggestions="filteredExercises"
@@ -107,7 +105,7 @@ function onHide() {
                     @complete="onSearch"
                     @option-select="e => onExerciseSelect(e.value)"
                 />
-            </div>
+            </DialogField>
 
             <VueDraggable
                 v-if="selectedExercises.length > 0"
@@ -136,25 +134,11 @@ function onHide() {
     </Dialog>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .dialog-body {
     display: flex;
     flex-direction: column;
     gap: 16px;
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.field-label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--p-text-muted-color);
 }
 
 .exercise-list {
@@ -167,9 +151,9 @@ function onHide() {
     display: flex;
     align-items: center;
     gap: 8px;
+    @include glass(subtle);
     padding: 8px 10px;
-    background: var(--p-content-border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     cursor: grab;
     user-select: none;
 
@@ -179,7 +163,7 @@ function onHide() {
 }
 
 .drag-handle {
-    color: var(--p-text-muted-color);
+    color: var(--text-muted);
     flex-shrink: 0;
 }
 
@@ -190,16 +174,14 @@ function onHide() {
 }
 
 .exercise-row__remove {
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--p-text-muted-color);
+    @include reset-button;
+    color: var(--text-muted);
     display: flex;
     align-items: center;
     padding: 2px;
 
     &:hover {
-        color: var(--p-text-color);
+        color: var(--text);
     }
 }
 </style>

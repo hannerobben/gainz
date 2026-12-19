@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue';
-import {createLucideIcon, Dumbbell, Volleyball} from 'lucide-vue-next';
-import {SportShoe as SportShoeIcon} from 'lucide';
 import {useToast} from 'primevue/usetoast';
 import {useUsersStore} from '../stores/users.store.ts';
 import {FutureWorkoutsApi} from '../supabase/future-workouts.api.ts';
 import type {FutureWorkout} from '../model/future-workout.contract.ts';
-
-const SportShoe = createLucideIcon('SportShoe', SportShoeIcon as any);
+import SportButton from './SportButton.vue';
+import {formatLongDate} from '../utils/date.ts';
+import {PLANNABLE_SPORTS} from '../theme/sports.ts';
 
 const props = defineProps<{date: Date | null; existing: FutureWorkout[]}>();
 const emit = defineEmits<{close: []}>();
@@ -18,16 +17,7 @@ const busyType = ref<string | null>(null);
 
 const visible = computed(() => props.date !== null);
 
-const title = computed(() => {
-    if (!props.date) return '';
-    return new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}).format(props.date);
-});
-
-const types = [
-    {type: 'STRENGTH', icon: Dumbbell, bg: '#4A7FC1'},
-    {type: 'RUNNING', icon: SportShoe, bg: '#5A9E5A'},
-    {type: 'FOOTBALL', icon: Volleyball, bg: '#C1504A'}
-];
+const title = computed(() => formatLongDate(props.date));
 
 function existingId(type: string): string | undefined {
     return props.existing.find(e => e.type === type)?.id;
@@ -57,7 +47,6 @@ async function toggle(type: string) {
 </script>
 
 <template>
-    <Toast />
     <Dialog
         :visible="visible"
         :header="title"
@@ -67,16 +56,15 @@ async function toggle(type: string) {
     >
         <p class="section-label">Schedule a workout</p>
         <div class="activity-row">
-            <button
-                v-for="t in types"
-                :key="t.type"
-                class="activity-circle"
-                :style="{backgroundColor: t.bg, opacity: existingId(t.type) ? 1 : 0.4}"
-                :disabled="busyType === t.type"
-                @click="toggle(t.type)"
-            >
-                <component :is="t.icon" :size="28" color="white" />
-            </button>
+            <SportButton
+                v-for="sport in PLANNABLE_SPORTS"
+                :key="sport.type"
+                :sport="sport"
+                :active="!!existingId(sport.futureType!)"
+                :disabled="busyType === sport.futureType"
+                size="lg"
+                @click="toggle(sport.futureType!)"
+            />
         </div>
 
         <template #footer>
@@ -89,7 +77,7 @@ async function toggle(type: string) {
 .section-label {
     margin: 0;
     text-align: center;
-    color: #9e9e9e;
+    color: var(--text-muted);
 }
 
 .activity-row {
@@ -97,25 +85,5 @@ async function toggle(type: string) {
     justify-content: center;
     gap: 24px;
     padding: 16px 0 0;
-}
-
-.activity-circle {
-    width: 72px;
-    height: 72px;
-    border-radius: 50%;
-    border: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: opacity 0.15s;
-
-    &:hover {
-        opacity: 0.85;
-    }
-
-    &:disabled {
-        cursor: default;
-    }
 }
 </style>

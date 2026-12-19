@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import {ref, onMounted, onUnmounted} from 'vue';
+import {computed, onMounted, onUnmounted, ref} from 'vue';
 import {useRoute} from 'vue-router';
+import dayjs from 'dayjs';
 import {useUsersStore} from '../stores/users.store.ts';
 import type {AppUserContract} from '../model/user.contract.ts';
 
 const route = useRoute();
 const usersStore = useUsersStore();
+
+const todayLabel = computed(() => dayjs().format('dddd, D MMMM'));
 
 function initials(displayName: string): string {
     return displayName
@@ -37,8 +40,11 @@ onUnmounted(() => document.removeEventListener('click', handleOutsideClick));
 </script>
 
 <template>
-    <div class="header">
-        <span class="header-title">{{ route.meta.title }}</span>
+    <header class="header">
+        <div class="header-titles">
+            <span class="header-date eyebrow">{{ todayLabel }}</span>
+            <h1 class="header-title">{{ route.meta.title }}</h1>
+        </div>
         <div v-if="usersStore.activeUser" class="user-avatar-wrapper">
             <button class="user-avatar" @click.stop="toggleDropdown">
                 {{ initials(usersStore.activeUser.display_name) }}
@@ -55,83 +61,91 @@ onUnmounted(() => document.removeEventListener('click', handleOutsideClick));
                 </button>
             </div>
         </div>
-    </div>
+    </header>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .header {
+    flex: none;
     position: relative;
-    height: 60px;
-    width: 100%;
+    z-index: 40;
+    height: var(--header-height);
+    padding: 0 16px;
+    padding-top: env(safe-area-inset-top);
+    box-sizing: content-box;
     display: flex;
     align-items: center;
-    justify-content: center;
-    color: var(--primary-color);
-    border-bottom: 1px solid #dee2e6;
-    z-index: 40;
+    gap: 12px;
+}
+
+.header-titles {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .header-title {
-    font-size: 0.9rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .user-avatar-wrapper {
-    position: absolute;
-    right: 16px;
-    top: 50%;
-    transform: translateY(-50%);
+    position: relative;
+    flex: none;
 }
 
 .user-avatar {
+    @include reset-button;
+    @include glass;
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--primary-color);
-    color: #ffffff;
-    border: none;
-    cursor: pointer;
     font-size: 0.7rem;
     font-weight: 700;
+    letter-spacing: 0.05em;
     display: flex;
     align-items: center;
     justify-content: center;
-    letter-spacing: 0.05em;
+    color: var(--text);
 }
 
 .user-dropdown {
+    @include glass(strong);
     position: absolute;
     top: calc(100% + 8px);
     right: 0;
-    background: #ffffff;
-    border: 1px solid #dee2e6;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    min-width: 140px;
+    border-radius: var(--radius-md);
+    min-width: 160px;
+    padding: 4px;
     overflow: hidden;
     z-index: 100;
 }
 
 .user-dropdown-item {
+    @include reset-button;
+    display: block;
     width: 100%;
-    padding: 10px 14px;
-    border: none;
-    background: none;
-    cursor: pointer;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
     text-align: left;
     font-size: 0.85rem;
-    color: var(--primary-color);
     white-space: nowrap;
 
     &:hover {
-        background: #f5f5f5;
+        background: var(--glass-bg-hover);
     }
 }
 
 .user-dropdown-item--active {
     font-weight: 700;
-    background: #f0f1f8;
+    color: var(--accent);
 }
 </style>

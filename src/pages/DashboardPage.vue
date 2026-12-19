@@ -4,48 +4,33 @@ import WorkoutTypeSelector from '../components/WorkoutTypeSelector.vue';
 import StrengthDashboard from '../components/StrengthDashboard.vue';
 import RunningDashboard from '../components/RunningDashboard.vue';
 import StepsDashboard from '../components/StepsDashboard.vue';
+import StickyBar from '../components/StickyBar.vue';
+import StateMessage from '../components/StateMessage.vue';
 
 const selectedType = ref(new Set<string>(['strength']));
 </script>
 
 <template>
     <div class="dashboard">
-        <div class="dashboard__selector">
+        <StickyBar>
             <WorkoutTypeSelector v-model="selectedType" single-select :show-football="false" />
-        </div>
+        </StickyBar>
 
         <StrengthDashboard v-if="selectedType.has('strength')" />
         <RunningDashboard v-else-if="selectedType.has('running')" />
         <StepsDashboard v-else-if="selectedType.has('steps')" />
 
-        <div v-else class="dashboard__empty">
-            No data to show here yet.
-        </div>
+        <StateMessage v-else message="No data to show here yet." />
     </div>
 </template>
 
 <style scoped>
 .dashboard {
-    padding: 16px;
-    padding-top: 0;
-    overflow-x: hidden;
-}
-
-.dashboard__selector {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: whitesmoke;
+    padding: 0 16px 16px;
+    /* clip (not hidden) so this isn't a scroll container and the StickyBar sticks to the page scroll. */
+    overflow-x: clip;
     display: flex;
-    justify-content: center;
-    padding: 18px 0 12px 0;
-    margin: -16px -1.5rem 1.5rem;
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
-}
-
-.dashboard__empty {
-    text-align: center;
-    padding: 3rem 0;
+    flex-direction: column;
+    gap: 12px;
 }
 </style>

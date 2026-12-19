@@ -6,8 +6,8 @@
 .spinner {
     width: 36px;
     height: 36px;
-    border: 3px solid #D5D5D5;
-    border-top-color: var(--primary-color);
+    border: 3px solid var(--glass-border);
+    border-top-color: var(--accent);
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
 }

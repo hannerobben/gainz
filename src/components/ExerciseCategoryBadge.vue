@@ -1,21 +1,8 @@
 <script setup lang="ts">
 import type {ExerciseCategory} from '../model/exercise.contract.ts';
+import {CATEGORY_COLOR, CATEGORY_LABEL} from '../theme/exercise-categories.ts';
 
 defineProps<{category: ExerciseCategory}>();
-
-const CATEGORY_LABEL: Record<ExerciseCategory, string> = {
-    push: 'Arms: Push',
-    pull: 'Arms: Pull',
-    legs: 'Legs',
-    core: 'Core'
-};
-
-const CATEGORY_COLOR: Record<ExerciseCategory, string> = {
-    push: '#4A7FC1',
-    pull: '#5A9E5A',
-    legs: '#C17A30',
-    core: '#ddb160'
-};
 </script>
 
 <template>
@@ -31,7 +18,7 @@ const CATEGORY_COLOR: Record<ExerciseCategory, string> = {
     align-items: center;
     gap: 5px;
     font-size: 0.72rem;
-    color: var(--p-text-muted-color);
+    color: var(--text-muted);
     white-space: nowrap;
 }
 

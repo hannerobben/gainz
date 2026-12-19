@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import AppFooterMenu from '../components/AppFooterMenu.vue';
-import AppHeader from "../components/AppHeader.vue";
+import AppNav from '../components/AppNav.vue';
+import AppHeader from '../components/AppHeader.vue';
 </script>
 
 <template>
     <div class="full-page">
-      <AppHeader></AppHeader>
+        <AppHeader />
         <div class="page-container custom-scrollbar">
             <div class="page-content">
                 <RouterView />
             </div>
         </div>
-        <AppFooterMenu />
+        <AppNav />
     </div>
 </template>
 
 <style scoped>
 .full-page {
+    position: relative;
     height: 100%;
     min-height: 0;
     display: flex;
@@ -25,19 +26,22 @@ import AppHeader from "../components/AppHeader.vue";
 }
 
 .page-container {
-    height: 100%;
+    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
     overflow-y: auto;
-    background-color: whitesmoke;
 
     .page-content {
-        height: 100%;
-        min-height: 0;
+        /* Don't shrink to the viewport: grow with the page so the bottom padding sits after the content. */
+        flex-shrink: 0;
+        min-height: 100%;
         display: flex;
         flex-direction: column;
+        /* The floating nav overlays the content: leave room to scroll the last row above it. */
+        padding-bottom: calc(var(--nav-height) + 2 * var(--nav-offset) + env(safe-area-inset-bottom));
+        box-sizing: border-box;
     }
 }
 </style>

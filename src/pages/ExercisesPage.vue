@@ -16,8 +16,6 @@ const selectedView = ref('Exercises');
 </template>
 
 <style scoped>
-@use '../styles/style' as *;
-
 .exercises-page {
     padding: 16px;
     display: flex;
@@ -32,12 +30,5 @@ const selectedView = ref('Exercises');
 
 :deep(.p-selectbutton .p-togglebutton) {
     flex: 1;
-    background: #ffffff;
-    color: var(--primary-color);
-}
-
-:deep(.p-togglebutton-checked .p-togglebutton-content) {
-  background: var(--primary-color);
-  color: #ffffff;
 }
 </style>

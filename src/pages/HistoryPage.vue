@@ -4,8 +4,9 @@ import {useUsersStore} from '../stores/users.store.ts';
 import {WorkoutsApi} from '../supabase/workouts.api.ts';
 import type {Workout} from '../model/workout.contract.ts';
 import {Calendar} from 'lucide-vue-next';
-import ExerciseCategoryBadge from '../components/ExerciseCategoryBadge.vue';
-import LoadingSpinner from '../components/LoadingSpinner.vue';
+import ExerciseRow from '../components/ExerciseRow.vue';
+import StateMessage from '../components/StateMessage.vue';
+import {formatLongDate} from '../utils/date.ts';
 
 const usersStore = useUsersStore();
 const workouts = ref<Workout[]>([]);
@@ -32,13 +33,6 @@ const filteredWorkouts = computed(() => {
         }))
         .filter(w => w.entries.length > 0);
 });
-
-function formatDate(dateStr: string): string {
-    const [year, month, day] = dateStr.split('-').map(Number);
-    return new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}).format(
-        new Date(year, month - 1, day)
-    );
-}
 
 function formatSet(load: number | null, reps: number | null): string {
     if (load && reps !== null) return `${load} kg × ${reps}`;
@@ -69,32 +63,32 @@ function formatSets(sets: {load: number | null; reps: number | null}[]): {text: 
             <InputText v-model="searchQuery" placeholder="Search by exercise..." fluid />
         </IconField>
 
-        <div v-if="loading" class="state-center">
-            <LoadingSpinner />
-        </div>
-        <div v-else-if="filteredWorkouts.length === 0" class="state-center">
-            <span class="empty-text">{{ searchQuery ? 'No results' : 'No strength workouts yet' }}</span>
-        </div>
+        <StateMessage
+            v-if="loading || filteredWorkouts.length === 0"
+            :loading="loading"
+            :message="searchQuery ? 'No results' : 'No strength workouts yet'"
+        />
         <div v-else class="workout-list">
             <Card v-for="workout in filteredWorkouts" :key="workout.id" class="workout-card">
                 <template #content>
                     <div class="workout-body">
                         <div class="workout-date">
                             <Calendar :size="18" />
-                            <span>{{ formatDate(workout.date) }}</span>
+                            <span>{{ formatLongDate(workout.date) }}</span>
                         </div>
-                        <div v-for="entry in workout.entries" :key="entry.exercise.id" class="exercise-row">
-                            <div class="exercise-header">
-                                <span class="exercise-name">{{ entry.exercise.name }}</span>
-                                <ExerciseCategoryBadge :category="entry.exercise.category" />
-                            </div>
+                        <ExerciseRow
+                            v-for="entry in workout.entries"
+                            :key="entry.exercise.id"
+                            :name="entry.exercise.name"
+                            :category="entry.exercise.category"
+                        >
                             <div class="sets-row">
                                 <div v-for="(group, i) in formatSets(entry.sets)" :key="i" class="set-group">
                                     <span class="set-chip">{{ group.text }}</span>
                                     <span v-if="group.count > 1" class="set-multiplier">×{{ group.count }}</span>
                                 </div>
                             </div>
-                        </div>
+                        </ExerciseRow>
                     </div>
                 </template>
             </Card>
@@ -109,36 +103,17 @@ function formatSets(sets: {load: number | null; reps: number | null}[]): {text: 
     flex-direction: column;
     gap: 12px;
     min-height: 100%;
+    box-sizing: border-box;
 }
 
 .search-field {
     width: 100%;
 }
 
-.state-center {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.empty-text {
-    font-size: 0.95rem;
-    color: #9E9E9E;
-}
-
 .workout-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
-}
-
-.workout-card {
-    border-radius: 10px;
-}
-
-:deep(.workout-card .p-card-body) {
-    padding: 12px;
 }
 
 .workout-body {
@@ -153,35 +128,8 @@ function formatSets(sets: {load: number | null; reps: number | null}[]): {text: 
     gap: 6px;
     font-size: 0.95rem;
     font-weight: 700;
-    color: var(--primary-color);
+    color: var(--accent);
 }
-
-.exercise-row {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    border-top: 1px solid var(--p-content-border-color);
-    padding-top: 6px;
-}
-
-.workout-date + .exercise-row {
-    border-top: none;
-    padding-top: 0;
-}
-
-.exercise-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-}
-
-.exercise-name {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #2E2E2E;
-}
-
 
 .sets-row {
     display: flex;
@@ -196,18 +144,18 @@ function formatSets(sets: {load: number | null; reps: number | null}[]): {text: 
 }
 
 .set-multiplier {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #9E9E9E;
-  padding: 0 2px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-faint);
+    padding: 0 2px;
 }
 
 .set-chip {
     font-size: 0.75rem;
-    font-weight: 500;
-    color: #ffffff;
-    background: var(--secondary-color);
-    border-radius: 4px;
+    font-weight: 600;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-radius: var(--radius-pill);
     padding: 2px 8px;
     white-space: nowrap;
 }

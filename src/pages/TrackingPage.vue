@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {computed, nextTick, onMounted, ref, watch} from 'vue';
-import {ChevronLeft, ChevronRight} from 'lucide-vue-next';
 import DayDetailDialog from '../components/DayDetailDialog.vue';
 import FutureDayDialog from '../components/FutureDayDialog.vue';
 import WorkoutTypeSelector from '../components/WorkoutTypeSelector.vue';
@@ -19,7 +18,10 @@ import type {Walk} from '../model/walk.contract.ts';
 import type {Run} from '../model/run.contract.ts';
 import type {OtherWorkout} from '../model/other-workout.contract.ts';
 import type {FutureWorkout} from '../model/future-workout.contract.ts';
-import {walkDotColor} from '../utils/walk-color.ts';
+import StickyBar from '../components/StickyBar.vue';
+import YearSelector from '../components/YearSelector.vue';
+import {SPORTS, stepsColor} from '../theme/sports.ts';
+import {splitBackground, withAlpha} from '../utils/color.ts';
 import LoadingSpinner from '../components/LoadingSpinner.vue';
 
 const selectedFilters = ref(new Set<string>(['strength', 'running', 'football']));
@@ -106,71 +108,44 @@ function isFutureDate(month: number, dayNumber: number): boolean {
     return dayDate(month, dayNumber).getTime() > today().getTime();
 }
 
-function dotClasses(cell: {dayNumber: number; month: number; isToday: boolean}) {
-    const filters = selectedFilters.value;
-    const isSteps = filters.has('steps');
-    const hasStr = !isSteps && filters.has('strength') && hasWorkout(cell.month, cell.dayNumber);
-    const hasRun = !isSteps && filters.has('running') && runDistance(cell.month, cell.dayNumber) > 0;
-    const hasBall = !isSteps && filters.has('football') && hasFootball(cell.month, cell.dayNumber);
-    const activeCount = [hasStr, hasRun, hasBall].filter(Boolean).length;
-    return {
-        'dot--today': cell.isToday,
-        'dot--clickable': true,
-        'dot--worked': hasStr && activeCount === 1,
-        'dot--ran': (hasRun || hasBall) && activeCount === 1,
-        'dot--split': activeCount >= 2,
-        'dot--walked': isSteps && walkSteps(cell.month, cell.dayNumber) > 0,
-    };
-}
+type DayCell = {dayNumber: number; month: number; isToday: boolean};
 
-function withAlpha(hex: string, alpha: number): string {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function dotStyle(month: number, dayNumber: number) {
+/** Colors of the sports (matching the active filters) done on a day; steps use an intensity fill. */
+function doneColors(cell: DayCell): string[] {
     const filters = selectedFilters.value;
     if (filters.has('steps')) {
-        const steps = walkSteps(month, dayNumber);
-        if (steps === 0) return undefined;
-        const color = walkDotColor(steps);
-        return {backgroundColor: color, borderColor: color};
+        const steps = walkSteps(cell.month, cell.dayNumber);
+        return steps > 0 ? [stepsColor(steps)] : [];
     }
-    const colors: string[] = [];
-    if (filters.has('strength') && hasWorkout(month, dayNumber)) colors.push('#4A7FC1');
-    if (filters.has('running') && runDistance(month, dayNumber) > 0) colors.push('#5A9E5A');
-    if (filters.has('football') && hasFootball(month, dayNumber)) colors.push('#C1504A');
+    const done = {
+        strength: hasWorkout(cell.month, cell.dayNumber),
+        running: runDistance(cell.month, cell.dayNumber) > 0,
+        football: hasFootball(cell.month, cell.dayNumber),
+        steps: false
+    };
+    return SPORTS.filter(s => filters.has(s.type) && done[s.type]).map(s => s.color);
+}
 
-    if (colors.length > 0) {
-        if (colors.length === 1) {
-            if (colors[0] === '#4A7FC1') return undefined; // handled by .dot--worked CSS class
-            return {backgroundColor: colors[0], borderColor: colors[0]};
-        }
-        const stops = colors.map((c, i) => `${c} ${(i * 100) / colors.length}%, ${c} ${((i + 1) * 100) / colors.length}%`).join(', ');
-        return {background: `linear-gradient(to right, ${stops})`, borderColor: colors[0]};
-    }
+/** Faded colors of the sports planned on a future day. */
+function plannedColors(cell: DayCell): string[] {
+    if (selectedFilters.value.has('steps') || !isFutureDate(cell.month, cell.dayNumber)) return [];
+    const planned = futureTypes(cell.month, cell.dayNumber);
+    return SPORTS.filter(s => s.futureType && selectedFilters.value.has(s.type) && planned.has(s.futureType)).map(s =>
+        withAlpha(s.color, 0.2)
+    );
+}
 
-    if (isFutureDate(month, dayNumber)) {
-        const future = futureTypes(month, dayNumber);
-        const futureColors: string[] = [];
-        if (filters.has('strength') && future.has('STRENGTH')) futureColors.push('#4A7FC1');
-        if (filters.has('running') && future.has('RUNNING')) futureColors.push('#5A9E5A');
-        if (filters.has('football') && future.has('FOOTBALL')) futureColors.push('#C1504A');
-
-        if (futureColors.length === 0) return undefined;
-        if (futureColors.length === 1) {
-            const faded = withAlpha(futureColors[0], 0.15);
-            return {backgroundColor: faded, borderColor: faded};
-        }
-        const stops = futureColors
-            .map((c, i) => `${withAlpha(c, 0.15)} ${(i * 100) / futureColors.length}%, ${withAlpha(c, 0.15)} ${((i + 1) * 100) / futureColors.length}%`)
-            .join(', ');
-        return {background: `linear-gradient(to right, ${stops})`, borderColor: withAlpha(futureColors[0], 0.15)};
-    }
-
-    return undefined;
+function tileView(cell: DayCell) {
+    const done = doneColors(cell);
+    const colors = done.length ? done : plannedColors(cell);
+    return {
+        classes: {
+            'tile--today': cell.isToday,
+            'tile--filled': done.length > 0,
+            'tile--planned': done.length === 0 && colors.length > 0
+        },
+        style: colors.length ? {background: splitBackground(colors)} : undefined
+    };
 }
 
 const selectedDateTypes = computed<string[]>(() => {
@@ -301,63 +276,41 @@ const weeks = computed(() => {
     while (cells.length < rows * 7) cells.push(null);
 
     return Array.from({length: rows}, (_, row) => {
-        const weekCells = cells.slice(row * 7, row * 7 + 7);
-        const firstOfMonth = weekCells.find(c => c?.dayNumber === 1);
-        return {
-            monthLabel: firstOfMonth ? MONTH_LABELS[firstOfMonth.month] : null,
-            isCurrentMonth: firstOfMonth
-                ? year === today.getFullYear() && firstOfMonth.month === today.getMonth()
-                : false,
-            cells: weekCells
-        };
+        return {cells: cells.slice(row * 7, row * 7 + 7)};
     });
 });
 </script>
 
 <template>
     <div class="tracking-page">
-        <div class="sticky-header">
+        <StickyBar>
             <WorkoutTypeSelector v-model="selectedFilters" :show-football="true" />
-            <div class="year-selector">
-                <button class="year-btn" @click="selectedYear--">
-                    <ChevronLeft :size="18" />
-                </button>
-                <span class="year-label">{{ selectedYear }}</span>
-                <button
-                    class="year-btn"
-                    :class="{'year-btn--disabled': selectedYear >= currentYear}"
-                    :disabled="selectedYear >= currentYear"
-                    @click="selectedYear++"
-                >
-                    <ChevronRight :size="18" />
-                </button>
+            <YearSelector v-model="selectedYear" />
+            <div class="week-row">
+                <span v-for="(label, i) in DAY_LABELS" :key="i" class="day-label">{{ label }}</span>
             </div>
-            <div class="day-labels">
-                <span class="month-spacer" />
-                <span v-for="label in DAY_LABELS" :key="label" class="day-label">{{ label }}</span>
-            </div>
-        </div>
+        </StickyBar>
 
-        <div class="calendar-grid">
         <div class="weeks">
-                <div
-                    v-for="(week, wi) in weeks"
-                    :key="wi"
-                    class="week-row"
-                    :ref="(el) => { if (wi === scrollTargetIndex) scrollTargetEl = el as HTMLElement }"
-                >
-                    <span class="month-label" :class="{'month-label--current': week.isCurrentMonth}">{{ week.monthLabel }}</span>
-                    <div
-                        v-for="(cell, di) in week.cells"
-                        :key="di"
-                        class="dot"
-                        :class="cell === null ? {'dot--empty': true} : dotClasses(cell)"
-                        :style="cell !== null ? dotStyle(cell.month, cell.dayNumber) : undefined"
+            <div
+                v-for="(week, wi) in weeks"
+                :key="wi"
+                class="week-row"
+                :ref="(el) => { if (wi === scrollTargetIndex) scrollTargetEl = el as HTMLElement }"
+            >
+                <template v-for="(cell, di) in week.cells" :key="di">
+                    <div v-if="cell === null" class="tile tile--empty" />
+                    <button
+                        v-else
+                        class="tile"
+                        :class="tileView(cell).classes"
+                        :style="tileView(cell).style"
                         @click="openDay(cell)"
                     >
-                        <span v-if="cell" class="dot-number">{{ cell.dayNumber }}</span>
-                    </div>
-                </div>
+                        <span>{{ cell.dayNumber }}</span>
+                        <span v-if="cell.dayNumber === 1" class="tile-month">{{ MONTH_LABELS[cell.month] }}</span>
+                    </button>
+                </template>
             </div>
         </div>
     </div>
@@ -406,186 +359,100 @@ const weeks = computed(() => {
     />
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .tracking-page {
-    padding: 0 16px 16px 16px;
+    padding: 0 16px 16px;
     display: flex;
     flex-direction: column;
 }
 
-.sticky-header {
-    position: sticky;
-    top: 0;
-    background: whitesmoke;
-    z-index: 1;
-    padding: 16px 0 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-
-.year-selector {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-}
-
-.year-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 4px;
-    display: flex;
-    align-items: center;
-    color: var(--primary-color);
-    border-radius: 50%;
-    transition: background 0.15s;
-
-    &:hover {
-        background: #E8E9F2;
-    }
-}
-
-.year-btn--disabled {
-    color: #D5D5D5;
-    cursor: default;
-
-    &:hover {
-        background: none;
-    }
-}
-
-.year-label {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--primary-color);
-    min-width: 48px;
-    text-align: center;
-}
-
-.day-labels {
+.week-row {
     display: grid;
-    grid-template-columns: 28px repeat(7, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     gap: 4px;
-}
-
-.month-spacer {
-    display: block;
-}
-
-.day-label {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #BEBEBE;
-    text-transform: uppercase;
 }
 
 .weeks {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    padding-top: 4px;
 }
 
-.week-row {
-    display: grid;
-    grid-template-columns: 28px repeat(7, 1fr);
-    gap: 4px;
-    align-items: center;
+.day-label {
+    @include eyebrow;
+    letter-spacing: 0.04em;
+    text-align: center;
 }
 
-.month-label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #BEBEBE;
-    text-align: right;
-    padding-right: 4px;
-    line-height: 1;
-}
-
-.month-label--current {
-    color: var(--primary-color);
-    font-weight: 700;
-}
-
-.dot {
+// Day tile: rounded glass square, day number top-left, month name bottom-right on the 1st.
+.tile {
+    @include reset-button;
+    @include glass(subtle);
+    position: relative;
     aspect-ratio: 1;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 1px solid #D5D5D5;
+    border-radius: var(--radius-sm);
+    box-sizing: border-box;
+    padding: 4px 5px;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    font-size: 0.6rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--text-faint);
+    transition: transform 0.1s;
+
+    &:active {
+        transform: scale(0.94);
+    }
 }
 
-.dot--empty {
-    background: transparent;
+.tile--empty {
+    visibility: hidden;
+}
+
+.tile-month {
+    align-self: flex-end;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.tile--planned {
     border-color: transparent;
 }
 
-.dot--clickable {
-    cursor: pointer;
+.tile--filled {
+    @include gloss;
+    color: var(--on-fill);
+    font-weight: 700;
 
-    &:hover {
-        border-color: #9E9E9E;
+    .tile-month {
+        color: var(--on-fill);
     }
 }
 
-.dot-number {
-    font-size: 0.65rem;
-    color: #BEBEBE;
-    line-height: 1;
-}
+.tile--today {
+    z-index: 1;
+    color: var(--accent);
+    font-weight: 700;
+    @include today-ring;
 
-.dot--today {
-    border-color: var(--primary-color) !important;
-    border-width: 2px;
-
-    .dot-number {
-        color: var(--primary-color);
-        font-weight: 700;
-    }
-}
-
-.dot--worked {
-    background: #4A7FC1;
-    border-color: #4A7FC1;
-
-    .dot-number {
-        color: #ffffff;
-        font-weight: 600;
-    }
-}
-
-.dot--walked {
-    .dot-number {
-        color: #ffffff;
-        font-weight: 600;
-    }
-}
-
-.dot--ran {
-    .dot-number {
-        color: #ffffff;
-        font-weight: 600;
-    }
-}
-
-.dot--split {
-    .dot-number {
-        color: #ffffff;
-        font-weight: 600;
+    &.tile--filled {
+        color: var(--on-fill);
     }
 }
 
 .loading-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(245, 245, 245, 0.95);
+    background: var(--scrim);
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
     display: flex;
     align-items: center;
     justify-content: center;

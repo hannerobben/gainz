@@ -6,10 +6,15 @@ import router from './router/route.ts';
 import { ScreenSizeUtil } from './size.ts';
 import { createPinia } from 'pinia';
 import { useAuthStore } from './stores/auth.store.ts';
-import {useUsersStore} from './stores/users.store.ts';
+import { useUsersStore } from './stores/users.store.ts';
 import { primevuePlugin } from './primevue/primevue.ts';
+import { applyThemeVars } from './theme/tokens.ts';
+import { applyChartDefaults } from './theme/chart-defaults.ts';
 
 (async () => {
+    applyThemeVars();
+    applyChartDefaults();
+
     const app = createApp(App);
 
     app.use(router);

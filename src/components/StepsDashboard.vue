@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, watch} from 'vue';
-import {ChevronLeft, ChevronRight} from 'lucide-vue-next';
-import {SECONDARY_COLOR} from '../colors.ts';
-import {walkDotColor} from '../utils/walk-color.ts';
 import {useUsersStore} from '../stores/users.store.ts';
 import {WalksApi} from '../supabase/walks.api.ts';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 dayjs.extend(isoWeek);
-import LoadingSpinner from './LoadingSpinner.vue';
+import StateMessage from './StateMessage.vue';
+import YearSelector from './YearSelector.vue';
+import SummaryCard, {type SummaryStat} from './dashboard/SummaryCard.vue';
+import PanelCard from './dashboard/PanelCard.vue';
+import StatTile from './dashboard/StatTile.vue';
+import ChartFrame from './dashboard/ChartFrame.vue';
+import {sportColors} from '../theme/tokens.ts';
+import {stepsColor} from '../theme/sports.ts';
+import {withAlpha} from '../utils/color.ts';
+
+const STEPS_COLOR = sportColors.steps;
 
 const usersStore = useUsersStore();
 
@@ -18,7 +25,11 @@ const selectedYear = ref(currentYear);
 const stepsData = ref<{date: string; stepCount: number}[]>([]);
 const loading = ref(true);
 const viewMode = ref<'daily' | 'weekly' | 'monthly'>('daily');
-const VIEW_MODES = ['daily', 'weekly', 'monthly'] as const;
+const VIEW_OPTIONS = [
+    {label: 'Daily', value: 'daily'},
+    {label: 'Weekly', value: 'weekly'},
+    {label: 'Monthly', value: 'monthly'}
+];
 const DAILY_GOAL = 8000;
 const WEEK_DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
@@ -176,14 +187,14 @@ function buildDatasets(steps: number[], goals: number[]) {
         {
             type: 'bar' as const,
             data: steps,
-            backgroundColor: steps.map((s, i) => s >= goals[i] ? SECONDARY_COLOR : 'rgba(193, 122, 48, 0.5)'),
+            backgroundColor: steps.map((s, i) => (s >= goals[i] ? STEPS_COLOR : withAlpha(STEPS_COLOR, 0.5))),
             borderRadius: 2,
             borderSkipped: false,
         },
         {
             type: 'line' as const,
             data: goals,
-            borderColor: 'rgba(193, 122, 48, 0.55)',
+            borderColor: withAlpha(STEPS_COLOR, 0.55),
             borderWidth: 1.5,
             borderDash: [6, 3],
             pointRadius: 0,
@@ -242,9 +253,7 @@ const chartOptions = computed(() => ({
                 : viewMode.value === 'monthly'
                 ? (monthlyAgg.value.steps.length > 0 ? Math.max(...monthlyAgg.value.steps) : undefined)
                 : (bestDay.value ?? undefined),
-            grid: {color: 'rgba(0,0,0,0.06)'},
             ticks: {
-                color: 'rgba(0,0,0,0.5)',
                 font: {size: 10},
                 callback: (v: number) => (v >= 1000 ? `${parseFloat((v / 1000).toFixed(1))}k` : `${v}`),
             },
@@ -255,7 +264,6 @@ const chartOptions = computed(() => ({
             grid: {display: false},
             border: {display: false},
             ticks: {
-                color: 'rgba(0,0,0,0.35)',
                 font: {size: 9},
                 callback: (value: number) => {
                     if (viewMode.value === 'weekly') {
@@ -285,333 +293,111 @@ function fmt(n: number): string {
 function fmtShort(n: number): string {
     return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
 }
+const summaryStats = computed<SummaryStat[]>(() => [
+    {label: 'Avg Steps', value: avgSteps.value !== null ? fmt(avgSteps.value) : '—'},
+    {label: 'Best Day', value: bestDay.value !== null ? fmt(bestDay.value) : '—'},
+    {label: 'Goal Days 8k', value: goalDays.value, unit: `/ ${daysLogged.value}`},
+    {label: 'Best Streak 8k', value: bestStreak.value, unit: 'days'}
+]);
 </script>
 
 <template>
-    <div v-if="loading" class="state-center">
-        <LoadingSpinner />
-    </div>
+    <StateMessage v-if="loading" loading />
 
-    <template v-else>
-        <div class="year-selector">
-            <button class="year-btn" @click="selectedYear--">
-                <ChevronLeft :size="18" />
-            </button>
-            <span class="year-label">{{ selectedYear }}</span>
-            <button
-                class="year-btn"
-                :class="{'year-btn--disabled': selectedYear >= currentYear}"
-                :disabled="selectedYear >= currentYear"
-                @click="selectedYear++"
-            >
-                <ChevronRight :size="18" />
-            </button>
-        </div>
+    <div v-else class="steps-dashboard">
+        <YearSelector v-model="selectedYear" />
 
-        <div v-if="stepsData.length === 0" class="state-msg">
-            No steps logged for {{ selectedYear }}. Start tracking to see your progress.
-        </div>
+        <StateMessage
+            v-if="stepsData.length === 0"
+            :message="`No steps logged for ${selectedYear}. Start tracking to see your progress.`"
+        />
 
         <template v-else>
-            <div class="summary-card">
-                <div class="summary-card__stats">
-                    <div class="summary-card__stat">
-                        <span class="summary-card__label">Avg Steps</span>
-                        <span class="summary-card__value">{{ avgSteps !== null ? fmt(avgSteps) : '—' }}</span>
-                    </div>
-                    <div class="summary-card__stat">
-                        <span class="summary-card__label">Best Day</span>
-                        <span class="summary-card__value">{{ bestDay !== null ? fmt(bestDay) : '—' }}</span>
-                    </div>
-                    <div class="summary-card__stat">
-                        <span class="summary-card__label">Goal Days 8k</span>
-                        <span class="summary-card__value">
-                            {{ goalDays }}
-                            <span class="summary-card__unit">/ {{ daysLogged }}</span>
-                        </span>
-                    </div>
-                    <div class="summary-card__stat">
-                        <span class="summary-card__label">Best Streak 8k</span>
-                        <span class="summary-card__value">{{ bestStreak }}<span class="summary-card__unit"> days</span></span>
-                    </div>
-                </div>
-            </div>
+            <SummaryCard :stats="summaryStats" :columns="2" />
 
-            <div v-if="selectedYear === currentYear" class="week-card">
-                <div class="week-card__heading">Current Week</div>
-                <div class="week-card__stats">
-                    <div class="week-card__stat">
-                      <span class="week-card__label">Daily Avg</span>
-                      <span class="week-card__value">{{ fmt(weekDailyAvg) }}</span>
-                    </div>
-                    <div class="week-card__stat">
-                        <span class="week-card__label">Total Steps</span>
-                        <span class="week-card__value">{{ fmt(currentWeekSteps) }}</span>
-                    </div>
+            <PanelCard v-if="selectedYear === currentYear" title="Current Week">
+                <div class="week-stats">
+                    <StatTile label="Daily Avg" :value="fmt(weekDailyAvg)" size="lg" />
+                    <StatTile label="Total Steps" :value="fmt(currentWeekSteps)" size="lg" />
                 </div>
-                <div class="week-card__progress-label">
+                <div class="progress-label">
                     <span>Progress to {{ fmt(DAILY_GOAL * 7) }}</span>
                     <span>{{ fmt(currentWeekSteps) }} / {{ fmt(DAILY_GOAL * 7) }}</span>
                 </div>
-                <div class="week-card__progress-track">
-                    <div class="week-card__progress-fill" :style="{width: weekProgress + '%'}"></div>
+                <div class="progress-track">
+                    <div class="progress-fill" :style="{width: weekProgress + '%'}"></div>
                 </div>
                 <div class="week-days">
                     <div
                         v-for="(day, i) in currentWeekDays"
                         :key="i"
                         class="week-day"
-                        :class="{'week-day--today': day.isToday, 'week-day--future': day.isFuture, 'week-day--active': day.steps !== null && day.steps > 0}"
-                        :style="day.steps ? {backgroundColor: walkDotColor(day.steps), borderColor: walkDotColor(day.steps)} : undefined"
+                        :class="{
+                            'week-day--today': day.isToday,
+                            'week-day--future': day.isFuture,
+                            'week-day--active': !!day.steps
+                        }"
+                        :style="day.steps ? {backgroundColor: stepsColor(day.steps)} : undefined"
                     >
                         <span class="week-day__label">{{ day.label }}</span>
-                        <span class="week-day__steps">{{ day.isFuture ? '-' : fmtShort(day.steps ?? 0) }}</span>
+                        <span class="week-day__steps">
+                            {{ day.isFuture ? '-' : fmtShort(day.steps ?? 0) }}
+                        </span>
                     </div>
                 </div>
-            </div>
+            </PanelCard>
 
-
-
-            <div class="chart-card">
-              <div class="view-toggle">
-                <button
-                    v-for="mode in VIEW_MODES"
-                    :key="mode"
-                    class="view-btn"
-                    :class="{'view-btn--active': viewMode === mode}"
-                    @click="viewMode = mode"
-                >{{ mode }}</button>
-              </div>
-                <div class="chart-card__heading">{{ viewMode }} steps</div>
-                <div class="chart-card__chart" :style="{height: chartHeight + 'px'}">
+            <PanelCard>
+                <SelectButton
+                    v-model="viewMode"
+                    class="view-toggle"
+                    :options="VIEW_OPTIONS"
+                    option-label="label"
+                    option-value="value"
+                    :allow-empty="false"
+                />
+                <div class="chart-heading eyebrow">{{ viewMode }} steps</div>
+                <ChartFrame :height="chartHeight">
                     <Chart type="bar" :data="chartData" :options="chartOptions" />
-                </div>
-            </div>
+                </ChartFrame>
+            </PanelCard>
         </template>
-    </template>
+    </div>
 </template>
 
-<style scoped>
-.state-center {
+<style scoped lang="scss">
+.steps-dashboard {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3rem 0;
+    flex-direction: column;
+    gap: 12px;
 }
 
-.state-msg {
-    color: var(--p-text-muted-color);
-    text-align: center;
-    padding: 3rem 0;
-}
-
-.year-selector {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    margin-bottom: 1rem;
-}
-
-.year-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 4px;
-    display: flex;
-    align-items: center;
-    color: var(--primary-color);
-    border-radius: 50%;
-    transition: background 0.15s;
-}
-
-.year-btn:hover {
-    background: #e8e9f2;
-}
-
-.year-btn--disabled {
-    color: #d5d5d5;
-    cursor: default;
-}
-
-.year-btn--disabled:hover {
-    background: none;
-}
-
-.year-label {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--primary-color);
-    min-width: 48px;
-    text-align: center;
-}
-
-.view-toggle {
-    display: flex;
-    justify-content: center;
-    gap: 6px;
-    margin-bottom: 1rem;
-}
-
-.view-btn {
-    background: none;
-    border: 1px solid var(--p-content-border-color);
-    cursor: pointer;
-    padding: 4px 14px;
-    border-radius: 20px;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--p-text-muted-color);
-    text-transform: capitalize;
-    transition: all 0.15s;
-}
-
-.view-btn:hover {
-    background: #e8e9f2;
-}
-
-.view-btn--active {
-    background: var(--primary-color);
-    border-color: var(--primary-color);
-    color: #ffffff;
-}
-
-.view-btn--active:hover {
-    background: var(--primary-color);
-}
-
-.summary-card {
-    background: var(--primary-color);
-    border-radius: 12px;
-    padding: 16px;
-    color: #ffffff;
-    margin-bottom: 12px;
-}
-
-.summary-card__stats {
+.week-stats {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px 24px;
-}
-
-.summary-card__stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.summary-card__label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
-    white-space: nowrap;
-}
-
-.summary-card__value {
-    font-size: 1.2rem;
-    font-weight: 700;
-}
-
-.summary-card__unit {
-    font-size: 0.85rem;
-    font-weight: 400;
-    color: rgba(255, 255, 255, 0.6);
-}
-
-.chart-card {
-    background: var(--p-card-background);
-    border-radius: 12px;
-    border: 1px solid var(--p-content-border-color);
-    padding: 12px 14px 14px;
-    margin-bottom: 1rem;
-}
-
-.chart-card__heading {
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
-    margin-bottom: 10px;
-  text-align: center;
-}
-
-.chart-card__chart {
-    position: relative;
-}
-
-.chart-card__chart :deep(div),
-.chart-card__chart :deep(canvas) {
-    height: 100% !important;
-}
-
-.week-card {
-    background: var(--p-card-background);
-    border-radius: 12px;
-    border: 1px solid var(--p-content-border-color);
-    padding: 12px 14px 14px;
+    gap: 8px;
     margin-bottom: 12px;
 }
 
-.week-card__heading {
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
-    margin-bottom: 10px;
-}
-
-.week-card__stats {
-    display: flex;
-    gap: 4px;
-    margin-bottom: 14px;
-}
-
-.week-card__stat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-   flex: 1;
-  padding: 4px 8px;
-  background: #f6f6f6;
-  border-radius: 6px;
-}
-
-.week-card__label {
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--p-text-muted-color);
-}
-
-.week-card__value {
-    font-size: 1.2rem;
-    font-weight: 700;
-}
-
-.week-card__progress-label {
+.progress-label {
     display: flex;
     justify-content: space-between;
     font-size: 0.72rem;
-    color: var(--p-text-muted-color);
+    color: var(--text-muted);
     margin-bottom: 6px;
 }
 
-.week-card__progress-track {
+.progress-track {
     height: 8px;
-    background: rgba(0, 0, 0, 0.08);
-    border-radius: 4px;
+    background: var(--glass-bg);
+    border-radius: var(--radius-pill);
     overflow: hidden;
 }
 
-.week-card__progress-fill {
+.progress-fill {
     height: 100%;
-    background: var(--primary-color);
-    border-radius: 4px;
+    background: var(--sport-steps);
+    border-radius: var(--radius-pill);
     transition: width 0.4s ease;
 }
 
@@ -622,42 +408,59 @@ function fmtShort(n: number): string {
 }
 
 .week-day {
+    @include glass(subtle);
     flex: 1;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #ffffff;
-    border: 1px solid #d5d5d5;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 1px;
+    color: var(--text-faint);
+}
+
+.week-day--active {
+    @include gloss;
+    color: var(--on-fill);
 }
 
 .week-day--today {
-    border-color: var(--primary-color) !important;
-    border-width: 2px;
+    @include today-ring;
 }
 
 .week-day--future {
-    border-color: #ebebeb;
+    opacity: 0.5;
 }
 
 .week-day__label {
     font-size: 0.5rem;
     font-weight: 700;
-    color: #bebebe;
     line-height: 1;
 }
 
 .week-day__steps {
     font-size: 0.45rem;
-    color: #bebebe;
     line-height: 1;
 }
 
-.week-day--active .week-day__label,
-.week-day--active .week-day__steps {
-    color: #ffffff;
+.view-toggle {
+    display: flex;
+    margin-bottom: 12px;
+
+    :deep(.p-togglebutton) {
+        flex: 1;
+    }
+}
+
+.chart-heading {
+    text-align: center;
+    margin-bottom: 10px;
+}
+
+// Chart.js sizes the canvas from the frame's fixed height.
+:deep(.chart-frame > div),
+:deep(.chart-frame canvas) {
+    height: 100% !important;
 }
 </style>
