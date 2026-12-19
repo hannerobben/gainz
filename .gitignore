@@ -42,3 +42,7 @@ __screenshots__/
 *.md
 .superpowers
 .claude
+
+# Supabase CLI local state
+supabase/.temp
+supabase/.branches
