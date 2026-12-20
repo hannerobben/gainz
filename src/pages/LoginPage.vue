@@ -28,7 +28,7 @@ async function signInHandler() {
 <template>
     <div class="wrapper">
         <div class="login-card">
-            <img :src="`${baseUrl}pwa-192x192.png`" alt="Gainz" class="logo" />
+            <img :src="`${baseUrl}gainz-icon-192.png`" alt="Gainz" class="logo" />
             <h1 class="brand">Gainz</h1>
             <div class="login-form">
                 <InputText v-model="email" placeholder="Email" type="email" />

@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import {computed, onMounted, onUnmounted, ref} from 'vue';
+import {onMounted, onUnmounted, ref} from 'vue';
 import {useRoute} from 'vue-router';
-import dayjs from 'dayjs';
 import {useUsersStore} from '../stores/users.store.ts';
 import type {AppUserContract} from '../model/user.contract.ts';
 
 const route = useRoute();
 const usersStore = useUsersStore();
-
-const todayLabel = computed(() => dayjs().format('dddd, D MMMM'));
 
 function initials(displayName: string): string {
     return displayName
@@ -42,7 +39,6 @@ onUnmounted(() => document.removeEventListener('click', handleOutsideClick));
 <template>
     <header class="header">
         <div class="header-titles">
-            <span class="header-date eyebrow">{{ todayLabel }}</span>
             <h1 class="header-title">{{ route.meta.title }}</h1>
         </div>
         <div v-if="usersStore.activeUser" class="user-avatar-wrapper">
