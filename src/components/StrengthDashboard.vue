@@ -635,6 +635,7 @@ const trainingSummary = computed<SummaryStat[]>(() => [
     display: flex;
     align-items: center;
     gap: 6px;
+    font-size: 1rem;
 }
 
 .card-chevron {
